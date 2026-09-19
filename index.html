@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>exp-tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+</head>
+<body>
+    <header class="header">
+        <div class="profile-group">
+            <div class="avtar">E</div>
+            <div class = "profile-info">
+                <h1 class="title">Expense Tracker</h1>
+                <span class="date">sept 2026</span>
+            </div>
+        </div>
+        <div class="action-group">
+        <nav class="nav-toggle">
+        <button class="nav-btn active">Dashboard</button>
+        <button class="nav-btn">transiction</button>
+        </nav>
+        <button class="addbtn"> + ADD</button>
+        </div>
+    </header>
+    <main class="main">
+        <div class="balance">
+            <article class="net-expense">
+                <h5>NET BALANCE</h5>
+                <span class="total">$2000</span>
+                <h6>After All expense</h6>
+            </article>
+
+            <article class="spent">
+                <h5>SPENT</h5>
+                <span class="total">$2001</span>
+                <h6><span>10</span> trasictions</h6>
+            </article>
+
+            <article class="income">
+                <h5>INCOME</h5>
+                <span class="total">$4000</span>
+                <h6><span>2</span> source</h6>
+            </article>
+        </div> 
+
+<div class="dashboard">
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Budget Tracking</h2>
+        <span class="card-subtitle">Sep 2026</span>
+      </div>
+
+      <div class="budget-list">
+        <div class="budget-item">
+          <div class="budget-icon housing"><i class="fa-solid fa-house"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Housing</div>
+            <div class="progress">
+              <div class="progress-fill housing" style="width: 92.5%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$1,850 <span>/ $2,000</span></div>
+        </div>
+
+        <div class="budget-item">
+          <div class="budget-icon food"><i class="fa-solid fa-utensils"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Food</div>
+            <div class="progress">
+              <div class="progress-fill food" style="width: 69.75%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$279 <span>/ $400</span></div>
+        </div>
+        
+        <div class="budget-item">
+          <div class="budget-icon transport"><i class="fa-solid fa-bus"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Transport</div>
+            <div class="progress">
+              <div class="progress-fill transport" style="width: 65.3%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$98 <span>/ $150</span></div>
+        </div>
+
+        
+        <div class="budget-item">
+          <div class="budget-icon health"><i class="fa-solid fa-pills"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Health</div>
+            <div class="progress">
+              <div class="progress-fill health" style="width: 50%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$100 <span>/ $200</span></div>
+        </div>
+
+        
+        <div class="budget-item">
+          <div class="budget-icon entertainment"><i class="fa-solid fa-film"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Entertainment</div>
+            <div class="progress">
+              <div class="progress-fill entertainment" style="width: 28%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$28 <span>/ $100</span></div>
+        </div>
+
+        
+        <div class="budget-item">
+          <div class="budget-icon shopping"><i class="fa-solid fa-bag-shopping"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Shopping</div>
+            <div class="progress">
+              <div class="progress-fill shopping" style="width: 59.2%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$148 <span>/ $250</span></div>
+        </div>
+
+        
+        <div class="budget-item">
+          <div class="budget-icon utilities"><i class="fa-solid fa-bolt"></i></div>
+          <div class="budget-info">
+            <div class="budget-name">Utilities</div>
+            <div class="progress">
+              <div class="progress-fill utilities" style="width: 61.7%"></div>
+            </div>
+          </div>
+          <div class="budget-amounts">$74 <span>/ $120</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">By Category</h2>
+            <span class="card-subtitle">Top: Housing</span>
+        </div>
+
+        <div class="category-list">
+            <div class="category-item">
+                <div class="category-icon housing"><i class="fa-solid fa-house"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Housing</div>
+                    <div class="category-bar">
+                        <div class="category-fill housing" style="width: 72%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color: #0d9488;">$1850</div>
+                <div class="category-pct" >72%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon food"><i class="fa-solid fa-utensils"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Food</div>
+                    <div class="category-bar">
+                        <div class="category-fill food" style="width: 11%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color:#ea580c ;">$279</div>
+                <div class="category-pct">11%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon shopping"><i class="fa-solid fa-bag-shopping"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Shopping</div>
+                    <div class="category-bar">
+                        <div class="category-fill shopping" style="width: 6%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color:#d97706;">$148</div>
+                <div class="category-pct">6%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon health"><i class="fa-solid fa-pills"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Health</div>
+                    <div class="category-bar">
+                        <div class="category-fill health" style="width: 4%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color: #e11d48;">$100</div>
+                <div class="category-pct">4%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon transport"><i class="fa-solid fa-bus"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Transport</div>
+                    <div class="category-bar">
+                        <div class="category-fill transport" style="width: 4%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color: #7c3aed;">$98</div>
+                <div class="category-pct">4%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon utilities"><i class="fa-solid fa-bolt"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Utilities</div>
+                    <div class="category-bar">
+                        <div class="category-fill utilities" style="width: 3%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color: #475569;">$74</div>
+                <div class="category-pct">1%</div>
+            </div>
+
+            <div class="category-item">
+                <div class="category-icon entertainment"><i class="fa-solid fa-film"></i></div>
+                <div class="category-info">
+                    <div class="category-name">Entertainment</div>
+                    <div class="category-bar">
+                        <div class="category-fill entertainment" style="width: 1%"></div>   
+                    </div>
+                </div>
+                <div class="category-amount" style="color:#2563eb;">$28</div>
+                <div class="category-pct">1%</div>
+            </div>
+        </div>
+    </div>
+    <div class="card transactions-card">
+      <div class="card-header">
+        <h2 class="card-title">Recent Transactions</h2>
+        <a href="#" class="view-all">View all →</a>
+      </div>
+
+      <div class="tx-list">
+        <div class="tx-item">
+          <div class="tx-icon food"><i class="fa-solid fa-utensils"></i></div>
+          <div class="tx-details">
+            <div class="tx-name">Trader Joe's</div>
+            <div class="tx-meta">Food · Sep 11</div>
+          </div>
+          <div class="tx-amount">-$63.00</div>
+        </div>
+
+        <div class="tx-item">
+          <div class="tx-icon health"><i class="fa-solid fa-pills"></i></div>
+          <div class="tx-details">
+            <div class="tx-name">Gym Membership</div>
+            <div class="tx-meta">Health · Sep 11</div>
+          </div>
+          <div class="tx-amount">-$45.00</div>
+        </div>
+
+        <div class="tx-item">
+          <div class="tx-icon shopping"><i class="fa-solid fa-bag-shopping"></i></div>
+          <div class="tx-details">
+            <div class="tx-name">ZARA — Autumn Coat</div>
+            <div class="tx-meta">Shopping · Sep 10</div>
+          </div>
+          <div class="tx-amount">-$148.00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="modal-overlay">
+    <div class="container">
+    <div class="head-point">
+      <h3 class="new-entry">New Entry</h3>
+      <button class="cross-btn">X</button>
+    </div>
+    <div class="action">
+        <nav class="btn-toggle">
+        <button class="btn active" data-type="expense">- Expense</button>
+        <button class="btn" data-type="income">+ Income</button>
+        </nav>
+        </div>
+        <div class="description">
+        <h5>DESCRIPTION</h5>
+        <input type="text" placeholder="e.g. Dinner at Nobu" class="input-des">
+        </div>
+        <div class="amount-date">
+        <div class="amount">
+        <h5>AMOUNT(USD)</h5>
+        <input type="text" placeholder="0.00" class="input-amount">
+        </div>
+        <div class="dates">
+        <h5>DATE</h5>
+        <input type="date" class="input-date">
+        </div>
+        </div>
+        <div class="selection">
+          <select class="sel-option">
+            <option value="Housing">Housing</option>
+            <option value="Food">Food</option>
+            <option value="Transport">Transport</option>
+            <option value="Health">Health</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Utilities">Utilities</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <button class="cancle-btn">Cancle</button>
+        <button class="entry-btn"> Add Entry</button> 
+  </div>
+</div>
+<script src="cart.js"></script>
+</body>
+</html>
