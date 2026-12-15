@@ -28,7 +28,7 @@ A lightweight expense tracking web app for monitoring spending, income, and mont
 
 ## Run the App
 
-Because this is a static frontend app, you can run it by opening `index.html` in a browser.
+Because this app uses JavaScript modules to load Firebase, serve it over HTTP rather than opening `index.html` directly.
 
 If you want a local server, you can also use a simple static server, for example:
 
@@ -49,7 +49,7 @@ This project uses Firebase Firestore. Before using the app, make sure the Fireba
 1. Create a Firebase project in the Firebase Console.
 2. Enable Firestore Database.
 3. Replace the config values in `firebase.js` with your Firebase project credentials.
-4. Ensure your Firestore rules allow read/write access for your development setup.
+4. Configure Firestore rules for the operations this app uses. The app does not currently have authentication, so rules that require a signed-in user will reject its reads and writes. Add authentication and user-scoped rules before using personal data; do not enable unrestricted public access.
 
 ## Notes
 
