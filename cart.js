@@ -1,527 +1,482 @@
+const API_URL = "http://localhost:3000/api";
 
-const addbtn = document.querySelectorAll(".addbtn");
-const modelOverlay = document.querySelector(".modal-overlay");
-const crossBtn = document.querySelector(".cross-btn");
-const cancleBtn = document.querySelector(".cancle-btn");
-const entryBtn = document.querySelector(".entry-btn");
+const categories = [
+  { name: "Housing", icon: "fa-house", color: "housing" },
+  { name: "Food", icon: "fa-utensils", color: "food" },
+  { name: "Transport", icon: "fa-bus", color: "transport" },
+  { name: "Health", icon: "fa-pills", color: "health" },
+  { name: "Entertainment", icon: "fa-film", color: "entertainment" },
+  { name: "Shopping", icon: "fa-bag-shopping", color: "shopping" },
+  { name: "Utilities", icon: "fa-bolt", color: "utilities" },
+  { name: "Other", icon: "fa-ellipsis", color: "other" }
+];
 
-const descInput = document.querySelector(".input-des");
+const incomeSources = [
+  "Salary",
+  "Freelance",
+  "Business",
+  "Investments",
+  "Rental income",
+  "Gift",
+  "Other"
+];
+
+const addButtons = document.querySelectorAll(".addbtn");
+const modalOverlay = document.querySelector(".modal-overlay");
+const crossButton = document.querySelector(".cross-btn");
+const cancelButton = document.querySelector(".cancle-btn");
+const entryButton = document.querySelector(".entry-btn");
+const descriptionInput = document.querySelector(".input-des");
 const amountInput = document.querySelector(".input-amount");
 const dateInput = document.querySelector(".input-date");
 const categorySelect = document.querySelector(".sel-option");
-
-const navbtn = document.querySelectorAll(".nav-btn");
-const toggleBtn = document.querySelectorAll(".btn");
-
+const navButtons = document.querySelectorAll(".nav-btn");
+const typeButtons = document.querySelectorAll(".btn");
 const txList = document.querySelector(".tx-list");
-
+const budgetList = document.querySelector(".budget-list");
+const categoryList = document.querySelector(".category-list");
+const periodSelector = document.querySelector(".period-selector");
+const budgetEditButton = document.querySelector(".budget-edit-btn");
+const topCategoryEl = document.querySelector(".category-top");
 const balanceSection = document.querySelector(".balance");
 const dashboardCards = document.querySelectorAll(".dashboard .card");
 const transactionCard = document.querySelector(".transactions-card");
-
 const netBalanceEl = document.querySelector(".net-expense .total");
 const spentEl = document.querySelector(".spent .total");
 const incomeEl = document.querySelector(".income .total");
-
 const spentCount = document.querySelector(".spent h6 span");
 const incomeCount = document.querySelector(".income h6 span");
 
 let transactions = [];
+let budgets = {};
 let currentType = "expense";
+let isBudgetEditing = false;
 
-const budgetLimit = {
-    Housing: 2000,
-    Food: 400,
-    Transport: 150,
-    Health: 200,
-    Entertainment: 100,
-    Shopping: 250,
-    Utilities: 120,
-    Other: 100
-};
+const today = new Date();
+const localDate = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0")
+].join("-");
+let selectedMonth = localDate.slice(0, 7);
+
+async function apiRequest(path, { method = "GET", body } = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    ...(body === undefined
+      ? {}
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        })
+  });
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || `Request failed with status ${response.status}`);
+  }
+
+  return result;
+}
+
+function formatCurrency(amount) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD"
+  }).format(amount);
+}
+
+function transactionsForSelectedMonth() {
+  return transactions.filter(item =>
+    typeof item.date === "string" && item.date.startsWith(selectedMonth)
+  );
+}
+
+function renderBudgetRows() {
+  budgetList.innerHTML = categories.map(category => `
+    <div class="budget-item" data-category="${category.name}">
+      <div class="budget-icon ${category.color}">
+        <i class="fa-solid ${category.icon}"></i>
+      </div>
+      <div class="budget-info">
+        <div class="budget-name">${category.name}</div>
+        <div class="progress">
+          <div class="progress-fill ${category.color}"></div>
+        </div>
+      </div>
+      <div class="budget-controls">
+        <div class="budget-amounts"></div>
+        <div class="budget-limit-control">
+          <input type="number" min="0" step="0.01" aria-label="${category.name} monthly budget" placeholder="Budget">
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderCategoryRows() {
+  categoryList.innerHTML = categories.map(category => `
+    <div class="category-item" data-category="${category.name}">
+      <div class="category-icon ${category.color}">
+        <i class="fa-solid ${category.icon}"></i>
+      </div>
+      <div class="category-info">
+        <div class="category-name">${category.name}</div>
+        <div class="category-bar">
+          <div class="category-fill ${category.color}"></div>
+        </div>
+      </div>
+      <div class="category-amount"></div>
+      <div class="category-pct"></div>
+    </div>
+  `).join("");
+}
+
+function updateCategoryOptions() {
+  const options = currentType === "income"
+    ? incomeSources
+    : categories.map(category => category.name);
+
+  categorySelect.innerHTML = options.map(option =>
+    `<option value="${option}">${option}</option>`
+  ).join("");
+}
 
 async function loadTransactions() {
+  transactions = await apiRequest("/transactions");
 
-    try {
-
-        const response = await fetch(
-            "http://localhost:3000/api/transactions"
-        );
-
-        if (!response.ok) {
-            throw new Error("Failed to fetch transactions");
-        }
-
-        transactions = await response.json();
-
-        renderAllTransactions();
-        updateSummary();
-        updateCategorySummary();
-
-    } catch (error) {
-
-        console.error("Error loading transactions:", error);
-
-    }
-
+  renderAllTransactions();
+  updateSummary();
+  updateCategorySummary();
 }
 
+async function loadBudgets() {
+  try {
+    const savedBudgets = await apiRequest("/budgets");
+    budgets = Object.fromEntries(savedBudgets.map(budget => {
+      return [`${budget.month}:${budget.category}`, Number(budget.amount)];
+    }));
+    updateCategorySummary();
+  } catch (error) {
+    console.error("Could not load budgets:", error);
+    alert("Could not load saved budgets. Please check your connection and try again.");
+  }
+}
 
 async function saveTransaction(entry) {
-
-    const response = await fetch(
-        "http://localhost:3000/api/transactions",
-        {
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify(entry)
-        }
-    );
-
-    if (!response.ok) {
-        throw new Error("Failed to save transaction");
-    }
-
-    return await response.json();
-
+  await apiRequest("/transactions", { method: "POST", body: entry });
 }
-
-
-// ===============================
-// DELETE TRANSACTION FROM DATABASE
-// ===============================
 
 async function removeTransaction(id) {
-
-    try {
-
-        const response = await fetch(
-            `http://localhost:3000/api/transactions/${id}`,
-            {
-                method: "DELETE"
-            }
-        );
-
-        if (!response.ok) {
-            throw new Error("Failed to delete transaction");
-        }
-
-        await loadTransactions();
-
-    } catch (error) {
-
-        console.error("Error deleting transaction:", error);
-
-        alert("Unable to delete transaction.");
-
-    }
-
+  await apiRequest(`/transactions/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await loadTransactions();
 }
-
-
-// ===============================
-// CLOSE MODAL
-// ===============================
 
 function closeModal() {
-
-    modelOverlay.classList.remove("open");
-
-    descInput.value = "";
-    amountInput.value = "";
-    dateInput.value = "";
-
-    categorySelect.selectedIndex = 0;
-
-    currentType = "expense";
-
-    toggleBtn.forEach(btn => {
-        btn.classList.remove("active");
-    });
-
-    toggleBtn[0]?.classList.add("active");
-
+  modalOverlay.classList.remove("open");
+  descriptionInput.value = "";
+  amountInput.value = "";
+  dateInput.value = "";
+  currentType = "expense";
+  typeButtons.forEach(button => button.classList.remove("active"));
+  typeButtons[0].classList.add("active");
+  updateCategoryOptions();
 }
-
-
-// ===============================
-// OPEN MODAL
-// ===============================
-
-addbtn.forEach(btn => {
-
-    btn.addEventListener("click", () => {
-
-        modelOverlay.classList.add("open");
-
-    });
-
-});
-
-crossBtn.addEventListener("click", closeModal);
-cancleBtn.addEventListener("click", closeModal);
-
-
-// ===============================
-// INCOME / EXPENSE TOGGLE
-// ===============================
-
-toggleBtn.forEach(btn => {
-
-    btn.addEventListener("click", () => {
-
-        toggleBtn.forEach(b => {
-            b.classList.remove("active");
-        });
-
-        btn.classList.add("active");
-
-        currentType = btn.dataset.type;
-
-    });
-
-});
-
-
-// ===============================
-// ADD NEW TRANSACTION
-// ===============================
-
-entryBtn.addEventListener("click", async () => {
-
-    const description = descInput.value.trim();
-
-    const amount = Number(amountInput.value);
-
-    const date = dateInput.value;
-
-    const category = categorySelect.value;
-
-    if (
-        !description ||
-        !date ||
-        !category ||
-        !Number.isFinite(amount) ||
-        amount <= 0
-    ) {
-
-        alert("Please fill all fields correctly.");
-
-        return;
-
-    }
-
-    const entry = {
-        description,
-        amount,
-        date,
-        category,
-        type: currentType
-    };
-
-    try {
-
-        entryBtn.disabled = true;
-
-        await saveTransaction(entry);
-
-        await loadTransactions();
-
-        closeModal();
-
-    } catch (error) {
-
-        console.error("Error saving transaction:", error);
-
-        alert("Unable to save transaction.");
-
-    } finally {
-
-        entryBtn.disabled = false;
-
-    }
-
-});
-
-
-// ===============================
-// RENDER ALL TRANSACTIONS
-// ===============================
-
-function renderAllTransactions() {
-
-    txList.innerHTML = "";
-
-    if (transactions.length === 0) {
-
-        txList.innerHTML = "<p>No transactions yet.</p>";
-
-        return;
-
-    }
-
-    const list = [...transactions].reverse();
-
-    list.forEach(item => {
-
-        const sign = item.type === "expense" ? "-" : "+";
-
-        const color =
-            item.type === "expense"
-                ? "#dc2626"
-                : "#16a34a";
-
-        txList.innerHTML += `
-
-            <div class="tx-item">
-
-                <div class="tx-icon ${String(item.category).toLowerCase()}">
-                    <i class="fa-solid fa-wallet"></i>
-                </div>
-
-                <div class="tx-details">
-
-                    <div class="tx-name">
-                        ${item.description}
-                    </div>
-
-                    <div class="tx-meta">
-                        ${item.category} • ${item.date}
-                    </div>
-
-                </div>
-
-                <div class="tx-amount" style="color:${color}">
-                    ${sign}$${Number(item.amount).toFixed(2)}
-                </div>
-
-                <button
-                    class="delete-btn"
-                    data-id="${item.id}"
-                    style="border:none;background:none;cursor:pointer;font-size:18px;"
-                >
-                    🗑️
-                </button>
-
-            </div>
-
-        `;
-
-    });
-
-    addDeleteEvent();
-
-}
-
-
-// ===============================
-// DELETE BUTTON EVENT
-// ===============================
-
-function addDeleteEvent() {
-
-    document.querySelectorAll(".delete-btn").forEach(btn => {
-
-        btn.addEventListener("click", async () => {
-
-            const id = btn.dataset.id;
-
-            await removeTransaction(id);
-
-        });
-
-    });
-
-}
-
-
-// ===============================
-// UPDATE DASHBOARD SUMMARY
-// ===============================
 
 function updateSummary() {
+  const monthTransactions = transactionsForSelectedMonth();
+  const income = monthTransactions
+    .filter(item => item.type === "income")
+    .reduce((total, item) => total + Number(item.amount), 0);
+  const expenses = monthTransactions
+    .filter(item => item.type === "expense")
+    .reduce((total, item) => total + Number(item.amount), 0);
+  const sources = new Set(
+    monthTransactions
+      .filter(item => item.type === "income")
+      .map(item => item.category)
+  );
 
-    let income = 0;
-    let expense = 0;
-
-    transactions.forEach(item => {
-
-        const amount = Number(item.amount);
-
-        if (item.type === "income") {
-
-            income += amount;
-
-        } else {
-
-            expense += amount;
-
-        }
-
-    });
-
-    netBalanceEl.textContent =
-        `$${(income - expense).toFixed(2)}`;
-
-    incomeEl.textContent =
-        `$${income.toFixed(2)}`;
-
-    spentEl.textContent =
-        `$${expense.toFixed(2)}`;
-
-    incomeCount.textContent =
-        transactions.filter(t => t.type === "income").length;
-
-    spentCount.textContent =
-        transactions.filter(t => t.type === "expense").length;
-
+  netBalanceEl.textContent = formatCurrency(income - expenses);
+  incomeEl.textContent = formatCurrency(income);
+  spentEl.textContent = formatCurrency(expenses);
+  incomeCount.textContent = sources.size;
+  spentCount.textContent = monthTransactions
+    .filter(item => item.type === "expense").length;
 }
-
-
-// ===============================
-// UPDATE CATEGORY SUMMARY
-// ===============================
 
 function updateCategorySummary() {
+  const totals = Object.fromEntries(categories.map(category => [category.name, 0]));
 
-    const totals = {
-        Housing: 0,
-        Food: 0,
-        Transport: 0,
-        Health: 0,
-        Entertainment: 0,
-        Shopping: 0,
-        Utilities: 0,
-        Other: 0
-    };
+  transactionsForSelectedMonth().forEach(item => {
+    if (item.type === "expense" && Object.hasOwn(totals, item.category)) {
+      totals[item.category] += Number(item.amount);
+    }
+  });
 
-    transactions.forEach(item => {
+  categories.forEach(category => {
+    const spent = totals[category.name];
+    const budget = budgets[`${selectedMonth}:${category.name}`] ?? 0;
+    const budgetItem = budgetList.querySelector(
+      `.budget-item[data-category="${category.name}"]`
+    );
+    const budgetPercent = budget > 0
+      ? Math.min((spent / budget) * 100, 100)
+      : spent > 0 ? 100 : 0;
 
-        if (
-            item.type === "expense" &&
-            Object.hasOwn(totals, item.category)
-        ) {
+    if (budgetItem) {
+      budgetItem.querySelector(".budget-amounts").innerHTML =
+        `${formatCurrency(spent)} <span>/ ${formatCurrency(budget)}</span>`;
+      if (!isBudgetEditing) {
+        budgetItem.querySelector(".budget-limit-control input").value =
+          budget === 0 ? "" : String(budget);
+      }
+      budgetItem.querySelector(".progress-fill").style.width =
+        `${budgetPercent}%`;
+    }
+  });
 
-            totals[item.category] += Number(item.amount);
+  const totalExpenses = Object.values(totals).reduce((total, amount) => total + amount, 0);
+  const topCategory = categories.reduce((top, category) =>
+    totals[category.name] > totals[top.name] ? category : top
+  );
+  topCategoryEl.textContent = totalExpenses === 0
+    ? "No spending yet"
+    : `Top: ${topCategory.name}`;
 
-        }
+  categories.forEach(category => {
+    const spent = totals[category.name];
+    const budget = budgets[`${selectedMonth}:${category.name}`] ?? 0;
+    const percentage = budget > 0
+      ? Math.round((spent / budget) * 100)
+      : null;
+    const progressPercent = percentage === null
+      ? spent > 0 ? 100 : 0
+      : Math.min(percentage, 100);
+    const categoryItem = categoryList.querySelector(
+      `.category-item[data-category="${category.name}"]`
+    );
 
-    });
-
-
-    // Update Budget Tracking
-
-    document.querySelectorAll(".budget-item").forEach(item => {
-
-        const category =
-            item.querySelector(".budget-name").textContent.trim();
-
-        const spent = totals[category] || 0;
-
-        const limit = budgetLimit[category];
-
-        if (!limit) return;
-
-        item.querySelector(".budget-amounts").innerHTML =
-            `$${spent.toFixed(2)} <span>/ $${limit}</span>`;
-
-        const percent =
-            Math.min((spent / limit) * 100, 100);
-
-        item.querySelector(".progress-fill").style.width =
-            percent + "%";
-
-    });
-
-
-    // Update Category Summary
-
-    const totalExpense = Object.values(totals)
-        .reduce((a, b) => a + b, 0);
-
-    document.querySelectorAll(".category-item").forEach(item => {
-
-        const category =
-            item.querySelector(".category-name").textContent.trim();
-
-        const spent = totals[category] || 0;
-
-        item.querySelector(".category-amount").textContent =
-            `$${spent.toFixed(2)}`;
-
-        const percent =
-            totalExpense === 0
-                ? 0
-                : Math.round((spent / totalExpense) * 100);
-
-        item.querySelector(".category-pct").textContent =
-            percent + "%";
-
-        item.querySelector(".category-fill").style.width =
-            percent + "%";
-
-    });
-
+    if (categoryItem) {
+      categoryItem.querySelector(".category-amount").textContent =
+        formatCurrency(spent);
+      categoryItem.querySelector(".category-pct").textContent =
+        percentage === null ? "—" : `${percentage}%`;
+      categoryItem.querySelector(".category-fill").style.width =
+        `${progressPercent}%`;
+    }
+  });
 }
 
+function renderAllTransactions() {
+  txList.replaceChildren();
+  const monthTransactions = transactionsForSelectedMonth()
+    .slice()
+    .sort((first, second) => String(second.date).localeCompare(String(first.date)));
 
-// ===============================
-// NAVIGATION
-// ===============================
+  if (monthTransactions.length === 0) {
+    const emptyMessage = document.createElement("p");
+    emptyMessage.textContent = "No transactions for this month yet.";
+    txList.append(emptyMessage);
+    return;
+  }
 
-navbtn.forEach(btn => {
+  monthTransactions.forEach(item => {
+    const category = categories.find(value => value.name === item.category);
+    const row = document.createElement("div");
+    row.className = "tx-item";
 
-    btn.addEventListener("click", () => {
+    const icon = document.createElement("div");
+    icon.className = `tx-icon ${category?.color ?? "other"}`;
+    const iconGlyph = document.createElement("i");
+    iconGlyph.className = `fa-solid ${category?.icon ?? "fa-wallet"}`;
+    icon.append(iconGlyph);
 
-        navbtn.forEach(b => {
-            b.classList.remove("active");
-        });
+    const details = document.createElement("div");
+    details.className = "tx-details";
+    const name = document.createElement("div");
+    name.className = "tx-name";
+    name.textContent = item.description;
+    const meta = document.createElement("div");
+    meta.className = "tx-meta";
+    meta.textContent = `${item.category} · ${item.date}`;
+    details.append(name, meta);
 
-        btn.classList.add("active");
+    const amount = document.createElement("div");
+    amount.className = "tx-amount";
+    const isIncome = item.type === "income";
+    amount.style.color = isIncome ? "#16a34a" : "#dc2626";
+    amount.textContent = `${isIncome ? "+" : "-"}${formatCurrency(Number(item.amount))}`;
 
-        const page = btn.textContent.trim().toLowerCase();
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "delete-btn";
+    deleteButton.type = "button";
+    deleteButton.dataset.id = item.id;
+    deleteButton.setAttribute("aria-label", `Delete ${item.description}`);
+    deleteButton.textContent = "🗑️";
 
-        if (page === "dashboard") {
+    row.append(icon, details, amount, deleteButton);
+    txList.append(row);
+  });
 
-            balanceSection.style.display = "flex";
-
-            dashboardCards.forEach(card => {
-
-                card.style.display = "block";
-
-            });
-
-        } else {
-
-            balanceSection.style.display = "none";
-
-            dashboardCards.forEach(card => {
-
-                if (!card.classList.contains("transactions-card")) {
-
-                    card.style.display = "none";
-
-                }
-
-            });
-
-            transactionCard.style.display = "block";
-
-            renderAllTransactions();
-
-        }
-
+  txList.querySelectorAll(".delete-btn").forEach(button => {
+    button.addEventListener("click", async () => {
+      try {
+        await removeTransaction(button.dataset.id);
+      } catch (error) {
+        console.error("Could not delete transaction:", error);
+        alert("Could not delete transaction. Please try again.");
+      }
     });
+  });
+}
 
+function setBudgetEditing(editing) {
+  isBudgetEditing = editing;
+  budgetList.classList.toggle("editing", editing);
+  budgetEditButton.textContent = editing ? "Save budgets" : "Edit budgets";
+  budgetEditButton.classList.toggle("is-saving", editing);
+}
+
+async function saveBudgets() {
+  const entries = [...budgetList.querySelectorAll(".budget-item")].map(item => {
+    const input = item.querySelector(".budget-limit-control input");
+    const value = input.value.trim();
+    const amount = value === "" ? 0 : Number(value);
+
+    return {
+      category: item.dataset.category,
+      amount,
+      isValid: Number.isFinite(amount) && amount >= 0
+    };
+  });
+
+  if (entries.some(entry => !entry.isValid)) {
+    alert("Enter valid monthly budgets of $0 or more.");
+    return;
+  }
+
+  try {
+    await apiRequest("/budgets", {
+      method: "PUT",
+      body: {
+        month: selectedMonth,
+        budgets: entries.map(({ category, amount }) => ({ category, amount }))
+      }
+    });
+    entries.forEach(({ category, amount }) => {
+      budgets[`${selectedMonth}:${category}`] = amount;
+    });
+    setBudgetEditing(false);
+    updateCategorySummary();
+  } catch (error) {
+    console.error("Could not save budgets:", error);
+    alert("Could not save budgets. Please try again.");
+  }
+}
+
+addButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    dateInput.value = localDate;
+    modalOverlay.classList.add("open");
+  });
 });
 
+crossButton.addEventListener("click", closeModal);
+cancelButton.addEventListener("click", closeModal);
 
-// ===============================
-// INITIAL LOAD
-// ===============================
+typeButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    typeButtons.forEach(typeButton => typeButton.classList.remove("active"));
+    button.classList.add("active");
+    currentType = button.dataset.type;
+    updateCategoryOptions();
+  });
+});
 
-loadTransactions();
+entryButton.addEventListener("click", async () => {
+  const description = descriptionInput.value.trim();
+  const amount = Number(amountInput.value);
+  const date = dateInput.value;
+
+  if (!description || !date || !Number.isFinite(amount) || amount <= 0) {
+    alert("Please enter a description, a valid amount, and a date.");
+    return;
+  }
+
+  try {
+    await saveTransaction({
+      description,
+      amount,
+      date,
+      category: categorySelect.value,
+      type: currentType
+    });
+    await loadTransactions();
+    closeModal();
+  } catch (error) {
+    console.error("Could not save transaction:", error);
+    alert("Could not save transaction. Please try again.");
+  }
+});
+
+budgetEditButton.addEventListener("click", async () => {
+  if (isBudgetEditing) {
+    await saveBudgets();
+    return;
+  }
+
+  setBudgetEditing(true);
+});
+
+periodSelector.addEventListener("change", () => {
+  if (!periodSelector.value) {
+    periodSelector.value = selectedMonth;
+    return;
+  }
+
+  setBudgetEditing(false);
+  selectedMonth = periodSelector.value;
+  updateCategorySummary();
+  renderAllTransactions();
+  updateSummary();
+});
+
+navButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    navButtons.forEach(navButton => navButton.classList.remove("active"));
+    button.classList.add("active");
+
+    if (button.textContent.trim().toLowerCase() === "dashboard") {
+      balanceSection.style.display = "flex";
+      dashboardCards.forEach(card => {
+        card.style.display = "block";
+      });
+    } else {
+      balanceSection.style.display = "none";
+      dashboardCards.forEach(card => {
+        if (!card.classList.contains("transactions-card")) {
+          card.style.display = "none";
+        }
+      });
+      transactionCard.style.display = "block";
+      renderAllTransactions();
+    }
+  });
+});
+
+document.querySelector(".date").textContent = today.toLocaleDateString("en-US", {
+  month: "long",
+  year: "numeric"
+});
+periodSelector.value = selectedMonth;
+dateInput.value = localDate;
+renderBudgetRows();
+renderCategoryRows();
+updateCategoryOptions();
+
+loadTransactions().catch(error => {
+  console.error("Could not load transactions:", error);
+  alert("Could not load transactions. Make sure the backend server is running.");
+});
+loadBudgets();
