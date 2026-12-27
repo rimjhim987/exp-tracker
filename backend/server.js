@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import Database from "better-sqlite3";
@@ -10,6 +9,24 @@ app.use(express.json());
 
 // Connect existing SQLite database
 const db = new Database("expense.db");
+
+db.exec(`
+    CREATE TABLE IF NOT EXISTS transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        description TEXT NOT NULL,
+        amount REAL NOT NULL,
+        date TEXT NOT NULL,
+        category TEXT NOT NULL,
+        type TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS budgets (
+        month TEXT NOT NULL,
+        category TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount >= 0),
+        PRIMARY KEY (month, category)
+    )
+`);
 
 console.log("SQLite Database Connected!");
 
@@ -61,6 +78,59 @@ app.delete("/api/transactions/:id", (req, res) => {
     res.json({
         message: "Transaction deleted successfully"
     });
+});
+
+// GET: Fetch all saved budgets
+app.get("/api/budgets", (req, res) => {
+    const budgets = db.prepare(
+        "SELECT month, category, amount FROM budgets ORDER BY month DESC, category"
+    ).all();
+
+    res.json(budgets);
+});
+
+// PUT: Save budgets for a month
+app.put("/api/budgets", (req, res) => {
+    const { month, budgets } = req.body;
+    const validMonth = typeof month === "string" &&
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+
+    if (!validMonth || !Array.isArray(budgets)) {
+        return res.status(400).json({
+            message: "A valid month and a budgets array are required"
+        });
+    }
+
+    const hasInvalidBudget = budgets.some(budget =>
+        !budget ||
+        typeof budget.category !== "string" ||
+        !budget.category.trim() ||
+        typeof budget.amount !== "number" ||
+        !Number.isFinite(budget.amount) ||
+        budget.amount < 0
+    );
+
+    if (hasInvalidBudget) {
+        return res.status(400).json({
+            message: "Each budget must have a category and a non-negative amount"
+        });
+    }
+
+    const saveBudgets = db.transaction(entries => {
+        const upsertBudget = db.prepare(`
+            INSERT INTO budgets (month, category, amount)
+            VALUES (?, ?, ?)
+            ON CONFLICT(month, category)
+            DO UPDATE SET amount = excluded.amount
+        `);
+
+        entries.forEach(({ category, amount }) => {
+            upsertBudget.run(month, category, amount);
+        });
+    });
+
+    saveBudgets(budgets);
+    res.json({ message: "Budgets saved successfully" });
 });
 
 // Start server
