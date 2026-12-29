@@ -1,139 +1,232 @@
 import express from "express";
 import cors from "cors";
-import Database from "better-sqlite3";
+import "dotenv/config";
+import userRoutes from "./user.js";
+import authMiddleware from "./authMiddleware.js";
+
+import db from "./db.js";
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-// Connect existing SQLite database
-const db = new Database("expense.db");
+app.use("/api/auth", userRoutes);
+app.use("/api/auth" , authMiddleware)
 
-db.exec(`
-    CREATE TABLE IF NOT EXISTS transactions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        description TEXT NOT NULL,
-        amount REAL NOT NULL,
-        date TEXT NOT NULL,
-        category TEXT NOT NULL,
-        type TEXT NOT NULL
-    );
+const PORT = 3000;
 
-    CREATE TABLE IF NOT EXISTS budgets (
-        month TEXT NOT NULL,
-        category TEXT NOT NULL,
-        amount REAL NOT NULL CHECK (amount >= 0),
-        PRIMARY KEY (month, category)
-    )
-`);
+async function createTables() {
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                description TEXT NOT NULL,
+                amount REAL NOT NULL,
+                date TEXT NOT NULL,
+                category TEXT,
+                type TEXT NOT NULL
+            )
+            `)
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            month TEXT NOT NULL,
+            category TEXT NOT NULL,
+            amount REAL NOT NULL DEFAULT 0,
+            UNIQUE(month, category)
+            )
+            `)
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        `);
+     console.log("Transactions table created successfully!");
+    
+}
 
-console.log("SQLite Database Connected!");
+app.get('/api/transactions' , async (req, res) => {
+    try{
+        const result = await db.execute(`
+            SELECT * FROM transactions
+            ORDER BY date DESC, id DESC
+        `);
+        res.json(result.rows)
+    }catch(error){
+        res.status(500).json({
+            message :  error.message
+        }
+    )}
+})
 
-// GET: Fetch all transactions
-app.get("/api/transactions", (req, res) => {
-    const transactions = db.prepare(
-        "SELECT * FROM transactions ORDER BY id DESC"
-    ).all();
 
-    res.json(transactions);
-});
+app.post('/api/transactions' , async (req , res) => {
+    try{
+        const {description, amount, date, category, type} = req.body;
 
-// POST: Add a new transaction
-app.post("/api/transactions", (req, res) => {
-    const { description, amount, date, category, type } = req.body;
-
-    if (!description || !amount || !date || !category || !type) {
-        return res.status(400).json({
-            message: "All fields are required"
+        if(!description.trim() || !Number.isFinite(amount) || amount <=0 || !date || !category || !["income" , "expense"].includes(type) ){
+            return res.status(400).json({
+                message: "Invalid transaction details"
+            });
+        }
+            const result = await db.execute({
+                 sql: `
+                INSERT INTO transactions
+                (description, amount, date, category, type)
+                VALUES (?, ?, ?, ?, ?)
+            `,
+            args: [
+                description.trim(),
+                amount,
+                date,
+                category,
+                type
+            ]
+        });
+        res.status(201).json({
+            message: "Transaction added successfully",
+            id: Number(result.lastInsertRowid)
+        });
+        }
+    catch(err)
+    {
+        res.status(500).json({
+            message: err.message
         });
     }
+})
 
-    const result = db.prepare(`
-        INSERT INTO transactions
-        (description, amount, date, category, type)
-        VALUES (?, ?, ?, ?, ?)
-    `).run(description, amount, date, category, type);
+app.delete("/api/transactions/:id", async (req, res) => {
+    try {
+        const id = Number(req.params.id);
 
-    res.status(201).json({
-        message: "Transaction added successfully",
-        id: result.lastInsertRowid
-    });
-});
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return res.status(400).json({
+                message: "Invalid transaction ID"
+            });
+        }
 
-// DELETE: Remove a transaction
-app.delete("/api/transactions/:id", (req, res) => {
-    const { id } = req.params;
+        const result = await db.execute({
+            sql: "DELETE FROM transactions WHERE id = ?",
+            args: [id]
+        });
 
-    const result = db.prepare(
-        "DELETE FROM transactions WHERE id = ?"
-    ).run(id);
+        if (result.rowsAffected === 0) {
+            return res.status(404).json({
+                message: "Transaction not found"
+            });
+        }
 
-    if (result.changes === 0) {
-        return res.status(404).json({
-            message: "Transaction not found"
+        res.json({
+            message: "Transaction deleted successfully"
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
         });
     }
-
-    res.json({
-        message: "Transaction deleted successfully"
-    });
 });
 
-// GET: Fetch all saved budgets
-app.get("/api/budgets", (req, res) => {
-    const budgets = db.prepare(
-        "SELECT month, category, amount FROM budgets ORDER BY month DESC, category"
-    ).all();
 
-    res.json(budgets);
-});
-
-// PUT: Save budgets for a month
-app.put("/api/budgets", (req, res) => {
-    const { month, budgets } = req.body;
-    const validMonth = typeof month === "string" &&
-        /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
-
-    if (!validMonth || !Array.isArray(budgets)) {
-        return res.status(400).json({
-            message: "A valid month and a budgets array are required"
-        });
-    }
-
-    const hasInvalidBudget = budgets.some(budget =>
-        !budget ||
-        typeof budget.category !== "string" ||
-        !budget.category.trim() ||
-        typeof budget.amount !== "number" ||
-        !Number.isFinite(budget.amount) ||
-        budget.amount < 0
-    );
-
-    if (hasInvalidBudget) {
-        return res.status(400).json({
-            message: "Each budget must have a category and a non-negative amount"
-        });
-    }
-
-    const saveBudgets = db.transaction(entries => {
-        const upsertBudget = db.prepare(`
-            INSERT INTO budgets (month, category, amount)
-            VALUES (?, ?, ?)
-            ON CONFLICT(month, category)
-            DO UPDATE SET amount = excluded.amount
+app.get("/api/budgets", async (req, res) => {
+    try {
+        const result = await db.execute(`
+            SELECT * FROM budgets
         `);
 
-        entries.forEach(({ category, amount }) => {
-            upsertBudget.run(month, category, amount);
+        res.json(result.rows);
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
         });
-    });
-
-    saveBudgets(budgets);
-    res.json({ message: "Budgets saved successfully" });
+    }
 });
 
-// Start server
-app.listen(3000, () => {
-    console.log("Server running at http://localhost:3000");
+app.put("/api/budgets", async (req, res) => {
+    try {
+        const { month, budgets } = req.body;
+
+        if (
+            !/^\d{4}-(0[1-9]|1[0-2])$/.test(month || "") ||
+            !Array.isArray(budgets)
+        ) {
+            return res.status(400).json({
+                message: "Invalid budget details"
+            });
+        }
+
+        const allowedCategories = [
+            "Housing",
+            "Food",
+            "Transport",
+            "Health",
+            "Entertainment",
+            "Shopping",
+            "Utilities",
+            "Other"
+        ];
+
+        for (const budget of budgets) {
+            if (
+                !allowedCategories.includes(budget.category) ||
+                !Number.isFinite(budget.amount) ||
+                budget.amount < 0
+            ) {
+                return res.status(400).json({
+                    message: "Invalid category or budget amount"
+                });
+            }
+        }
+
+        const statements = budgets.map(budget => ({
+            sql: `
+                INSERT INTO budgets (month, category, amount)
+                VALUES (?, ?, ?)
+                ON CONFLICT(month, category)
+                DO UPDATE SET amount = excluded.amount
+            `,
+            args: [
+                month,
+                budget.category,
+                budget.amount
+            ]
+        }));
+
+        if (statements.length > 0) {
+            await db.batch(statements, "write");
+        }
+
+        res.json({
+            message: "Budgets saved successfully"
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
 });
+
+
+async function startServer() {
+    try {
+        await createTables();
+
+        app.listen(PORT, () => {
+            console.log(`Server running on http://localhost:${PORT}`);
+        });
+
+    } catch (error) {
+        console.error("Database initialization failed:", error);
+        process.exit(1);
+    }
+}
+startServer();
+
+
