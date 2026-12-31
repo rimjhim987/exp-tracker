@@ -1,0 +1,4 @@
+npm install @libsql/client dotenv
+
+- @libsql/client – connects Node.js to your Turso database.
+- dotenv – reads database credentials from your .env file.

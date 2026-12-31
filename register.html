@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create account | Expense Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <script src="auth.js" defer></script>
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <h1>Create account</h1>
+        <p class="auth-subtitle">Sign up to keep your finances organized.</p>
+        <form id="registerForm" class="auth-form">
+            <label for="name">Full name
+                <input type="text" id="name" name="name" autocomplete="name" required>
+            </label>
+            <label for="email">Email address
+                <input type="email" id="email" name="email" autocomplete="email" required>
+            </label>
+            <label for="password">Password
+                <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" required>
+            </label>
+            <button type="submit">Create account</button>
+        </form>
+        <p id="message" class="auth-message" aria-live="polite"></p>
+        <p class="auth-footer">Already have an account? <a href="login.html">Log in</a></p>
+    </main>
+</body>
+</html>
